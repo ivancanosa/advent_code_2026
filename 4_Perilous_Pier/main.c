@@ -125,118 +125,11 @@
 
 // ============================== Part 1 ======================================
 
-bool check_prefix_expansion(const char *barcode, const char *prefix) {
-    int i = 0;
-    size_t prefix_size = strlen(prefix);
-
-    while (*barcode != '\0') {
-        // The prefix is invalid if barcode char isn't '?' and doesn't coincide
-        // with the current prefix character
-        if (*barcode != '?' && *barcode != prefix[i]) return false;
-        barcode++;
-        i = (i + 1) % prefix_size;
-    }
-
-    return true;
-}
-
-// As with numbers, we can generate the successor of a specific color and 
-// generate a carry if we cycle back to the first color
-char next_color(char color, bool *carry) {
-    char colors[] = "roygbv";
-    size_t colors_size = strlen(colors);
-
-    int i = 0;
-
-    while (colors[i] != color) i++;
-
-    color = colors[(i + 1) % colors_size];
-    *carry = (color == colors[0] ? true : false);
-
-    return color;
-}
-
-// This uses a kind of arithmetic to generate the next prefix from a pattern
-// A prefix pattern is one with ? characters, while a literal one contains
-// only specific colors.
-// Returns false if there is no more prefixes to generate.
-bool generate_next_prefix(const char *prefix_pattern, char *prefix_literal) {
-    char colors[] = "roygbv";
-    int prefix_size = strlen(prefix_pattern);
-
-    bool carry = false;
-
-    // Base case generate first prefix
-    if (prefix_literal[0] == '\0') {
-        strcpy(prefix_literal, prefix_pattern);
-        for (int i = 0; i < prefix_size; i++) {
-            if (prefix_literal[i] == '?') {
-                // Replace all '?' with the first color
-                prefix_literal[i] = colors[0];
-            }
-        }
-
-        return true;
-    }
-    
-    // We iterate and generate next color if there is a ? in the prefix
-    // pattern. If there is no ?, there is only one possible prefix so we
-    // return false at the end. If there is, we generate its next color and,
-    // if there is a carry, search again for the next ?. If there is no more
-    // ? or if we end with a carry after multiple next_color, we generated
-    // all possible prefixes, so we return false.
-    for (int i = 0; i < prefix_size; i++) {
-        // Contrary to numbers, we generate successors of colors from
-        // left to right
-        if (prefix_pattern[i] == '?') {
-            prefix_literal[i] = next_color(prefix_literal[i], &carry);
-            if (!carry) {
-                return true;
-            } // With carry, we search for another '?'
-        }
-    }
-
-    return false;
-}
-
-// We check all posible instanciation of a prefix pattern to see if one of 
-// them fits the barcode
-bool check_prefix_expansion_pattern(const char *barcode, const char *prefix_pattern) {
-    static char *prefix_literal = NULL;
-    static int prefix_literal_size = 0;
-
-    int prefix_pattern_size = strlen(prefix_pattern);
-
-    // We mantain a global allocation of prefix_literal to avoid multiple
-    // mallocs
-    if (prefix_literal_size <= prefix_pattern_size) {
-        if (prefix_literal) {
-            free(prefix_literal);
-        }
-        prefix_literal_size = prefix_pattern_size * 2;
-        prefix_literal = malloc(sizeof(char) * prefix_literal_size);
-        assert(prefix_literal);
-    }
-
-    prefix_literal[0] = '\0';
-    bool end = false;
-
-    do {
-        end = !generate_next_prefix(prefix_pattern, prefix_literal);
-        if (check_prefix_expansion(barcode, prefix_literal)) {
-            return true;
-        }
-    } while (!end);
-
-    // If none of the prefix literals matchs, then there is not match
-    return false;
-}
-
 // It is possible to deduce some values of '?' in the pattern by sliding it in
 // the barcode and check if there are necesary values, or discard the pattern
 // altogether if there are conflicts.
 // Return: True if OK, false if the pattern is impossible to match
-bool reduce_pattern(const char *barcode, char *prefix_pattern) {
+bool check_pattern(const char *barcode, char *prefix_pattern) {
     int prefix_size = strlen(prefix_pattern);
     int i = 0;
 
@@ -290,8 +183,7 @@ int compute_prefix_size(const char *barcode) {
         strncpy(prefix_pattern, barcode, current_prefix_size);
         prefix_pattern[current_prefix_size] = '\0';
 
-        bool correct_prefix = reduce_pattern(barcode, prefix_pattern) &&
-                              check_prefix_expansion_pattern(barcode, prefix_pattern);
+        bool correct_prefix = check_pattern(barcode, prefix_pattern);
 
         if (correct_prefix) {
             break;
